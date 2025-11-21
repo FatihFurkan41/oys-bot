@@ -18,7 +18,7 @@ user = canvas.get_current_user()
 
 def send_telegram(msg):
     url = f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendMessage"
-    # Mesajın içindeki HTML etiketlerini (kalın yazı vs) kullanabilmek için parse_mode ekledik
+    # HTML modu açık
     requests.post(url, data={"chat_id": CHAT_ID, "text": msg, "parse_mode": "HTML"})
 
 def format_date(date_string):
@@ -26,13 +26,12 @@ def format_date(date_string):
     if not date_string: return ""
     try:
         dt = datetime.strptime(date_string, "%Y-%m-%dT%H:%M:%SZ")
-        # UTC'den TR saatine (+3 saat) basitçe çevirim (Görsel amaçlı)
         return (dt + timedelta(hours=3)).strftime("%d.%m.%Y %H:%M")
     except:
         return date_string
 
 def check_new_items():
-    # Şu anki zaman (UTC) ve 35 dakika öncesi (GitHub Actions genelde UTC çalışır)
+    # Şu anki zaman (UTC) ve 35 dakika öncesi
     now = datetime.now(timezone.utc)
     time_threshold = now - timedelta(minutes=35) 
     
@@ -49,12 +48,9 @@ def check_new_items():
         # 1. DUYURULAR
         # -------------------------------------------------------
         try:
-            # Son 14 günün duyurularını çek
             anns = canvas.get_announcements(context_codes=[f"course_{course.id}"], start_date="2025-01-01")
-            
             for a in anns:
                 if not a.posted_at: continue
-                
                 posted_at = datetime.strptime(a.posted_at, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
                 
                 if posted_at > time_threshold:
@@ -63,41 +59,55 @@ def check_new_items():
                            f"📝 <b>Başlık:</b> {a.title}\n"
                            f"🔗 <a href='{a.url}'>Duyuruya Git</a>")
                     send_telegram(msg)
-                    print(f"   -> Duyuru gönderildi: {a.title}")
+                    print(f"   -> Duyuru: {a.title}")
         except: pass
 
         # -------------------------------------------------------
-        # 2. NOTLAR / SINAVLAR (YENİ EKLENEN KISIM)
+        # 2. NOTLAR / SINAVLAR
         # -------------------------------------------------------
         try:
-            # include=['assignment'] parametresi sayesinde notun hangi ödeve ait olduğunu da çekiyoruz
             submissions = course.get_multiple_submissions(student_ids=['self'], include=['assignment'])
-            
             for sub in submissions:
-                # Eğer henüz not girilmediyse (graded_at yoksa) geç
-                if not hasattr(sub, 'graded_at') or not sub.graded_at:
-                    continue
-
-                # Not girilme tarihini kontrol et
+                if not hasattr(sub, 'graded_at') or not sub.graded_at: continue
                 graded_at = datetime.strptime(sub.graded_at, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
 
                 if graded_at > time_threshold:
-                    # Notu al (Bazen puan, bazen harf olabilir)
                     score = getattr(sub, 'grade', 'Görünmüyor')
                     assignment_name = sub.assignment['name'] if hasattr(sub, 'assignment') else "Bilinmeyen Ödev"
-                    
                     msg = (f"🎯 <b>NOT AÇIKLANDI!</b>\n\n"
                            f"📚 <b>Ders:</b> {course.name}\n"
-                           f"📝 <b>Sınav/Ödev:</b> {assignment_name}\n"
+                           f"📝 <b>Sınav:</b> {assignment_name}\n"
                            f"💯 <b>Notun:</b> {score}\n"
-                           f"⏰ <b>Açıklanma:</b> {format_date(sub.graded_at)}")
+                           f"⏰ <b>Tarih:</b> {format_date(sub.graded_at)}")
+                    send_telegram(msg)
+                    print(f"   -> Not: {assignment_name}")
+        except: pass
+
+        # -------------------------------------------------------
+        # 3. YENİ DOSYALAR / MODÜL İÇERİĞİ (YENİ EKLENDİ)
+        # -------------------------------------------------------
+        try:
+            # Dersin dosyalarını oluşturulma tarihine göre tersten (yeniden eskiye) çek
+            # Sadece son 10 dosyaya bakmak yeterli, hepsini çekip API'yi yormayalım
+            files = course.get_files(sort='created_at', order='desc', per_page=10)
+            
+            for f in files:
+                if not hasattr(f, 'created_at'): continue
+                created_at = datetime.strptime(f.created_at, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+                
+                if created_at > time_threshold:
+                    # Dosya boyutunu MB cinsinden hesapla
+                    size_mb = round(f.size / (1024 * 1024), 2)
+                    
+                    msg = (f"📂 <b>YENİ DERS MATERYALİ!</b>\n\n"
+                           f"📚 <b>Ders:</b> {course.name}\n"
+                           f"📄 <b>Dosya:</b> {f.display_name}\n"
+                           f"💾 <b>Boyut:</b> {size_mb} MB\n"
+                           f"🔗 <a href='{f.url}'>İndirmek İçin Tıkla</a>")
                     
                     send_telegram(msg)
-                    print(f"   -> Not gönderildi: {assignment_name} = {score}")
-
-        except Exception as e:
-            # print(f"Hata ({course.name}): {e}") # Hata ayıklama için açılabilir
-            pass
+                    print(f"   -> Dosya: {f.display_name}")
+        except: pass
 
 if __name__ == "__main__":
     check_new_items()
