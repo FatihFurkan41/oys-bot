@@ -33,7 +33,7 @@ def format_date(date_string):
 def check_new_items():
     # Şu anki zaman (UTC) ve 35 dakika öncesi
     now = datetime.now(timezone.utc)
-    time_threshold = now - timedelta(days=4) 
+    time_threshold = now - timedelta(minutes=30) 
     
     print(f"🔎 Tarama Başladı... ({time_threshold.strftime('%H:%M')} sonrası kontrol ediliyor)")
 
@@ -111,5 +111,6 @@ def check_new_items():
 
 if __name__ == "__main__":
     check_new_items()
+
 
 
