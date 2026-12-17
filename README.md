@@ -1,18 +1,20 @@
 # OYS Tracker Bot
 
-An automated Telegram notification bot for tracking updates on OYS, scheduled via GitHub Actions.
+An automated Telegram notification bot that monitors Canvas LMS (`estuoys.eskisehir.edu.tr`) for new announcements, assignments, and updates, stores seen items in a local SQLite database (`oys_bot.db`), and sends instant Telegram notifications.
 
 ## Features
 
-- Monitors updates using configured API credentials
+- Monitors Canvas LMS courses via `canvasapi`
+- Tracks seen items in SQLite (`oys_bot.db`) to avoid duplicate alerts
 - Sends instant HTML-formatted notifications to Telegram
-- Runs automatically on a schedule via GitHub Actions
+- Supports scheduled execution via `cron` or GitHub Actions
 
 ## Tech Stack
 
-- Python
+- Python 3
+- `canvasapi`, `requests`, `python-dotenv`
+- SQLite
 - Telegram Bot API
-- GitHub Actions
 
 ## Setup
 
@@ -20,11 +22,12 @@ An automated Telegram notification bot for tracking updates on OYS, scheduled vi
    ```bash
    pip install -r requirements.txt
    ```
-2. Set the required environment variables (or GitHub Secrets):
-   - `TG_TOKEN`: Your Telegram Bot API token
-   - `CHAT_ID`: Target Telegram chat ID
-   - `API_KEY`: Required API key
-3. Run the script:
+2. Copy `.env.example` to `.env` and fill in your credentials:
+   - `CANVAS_API_URL`: Canvas LMS base URL
+   - `CANVAS_API_KEY`: Your Canvas API access token
+   - `OYS_TELEGRAM_TOKEN`: Your Telegram Bot API token
+   - `OYS_CHAT_ID`: Target Telegram chat ID
+3. Run the bot:
    ```bash
-   python OYSBot.py
+   python oys_bot.py
    ```
