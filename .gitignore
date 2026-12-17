@@ -1,0 +1,19 @@
+# Ortam değişkenleri ve gizli bilgiler
+.env
+*.env
+!.env.example
+
+# Sanal ortam ve Python önbellekleri
+venv/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Loglar, veritabanları ve geçici hafıza dosyaları
+*.log
+*.db
+*.sqlite
+*.sqlite3
+oys_hafiza.json
